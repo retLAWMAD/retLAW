@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Which European City Are You? (144 outcomes)</title>
+    <style>
+      :root{
+        --bg: cornflowerblue;
+        --card:#141423;
+        --text:#f3f3ff;
+        --muted:#b8b8c8;
+        --border:rgba(255,255,255,.10);
+        --border2:rgba(255,255,255,.18);
+        --shadow: 0 18px 55px rgba(0,0,0,.35);
+        --radius:22px;
+      }
+      *{box-sizing:border-box}
+      body{
+        margin:0;
+        min-height:100vh;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        padding:24px;
+        background: var(--bg);
+        color:var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      }
+      .wrap{ width:min(760px, 100%); }
+      .topbar{
+        display:flex; align-items:center; justify-content:space-between;
+        gap:12px; margin-bottom:12px; padding:6px 2px;
+        color:rgba(20,20,35,.85); font-size:13px;
+      }
+      .brand{ display:flex; align-items:center; gap:10px; user-select:none; }
+      .badge{
+        width:36px; height:36px; border-radius:12px;
+        background: rgba(255,255,255,.85);
+        box-shadow: 0 10px 30px rgba(0,0,0,.15);
+        display:grid; place-items:center;
+        font-weight:900; color:#141423;
+      }
+      .pill{
+        display:inline-flex;
+        gap:8px;
+        align-items:center;
+        padding:7px 10px;
+        border-radius:999px;
+        border:1px solid rgba(0,0,0,.10);
+        background: rgba(255,255,255,.70);
+        color:#141423;
+        font-weight:700;
+      }
+      .card{
+        background: rgba(20,20,35,.88);
+        border:1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding:28px;
+      }
+      .q{
+        margin:0 0 18px 0;
+        font-size:26px;
+        line-height:1.18;
+        letter-spacing:-.01em;
+      }
+      .options{
+        display:grid;
+        grid-template-columns: 1fr;
+        gap:10px;
+      }
+      @media (min-width: 640px){
+        .options{ grid-template-columns: 1fr 1fr; }
+      }
+      .option{
+        appearance:none;
+        border:1px solid var(--border2);
+        background: rgba(255,255,255,.06);
+        color:var(--text);
+        border-radius:16px;
+        padding:14px 14px;
+        font-size:15px;
+        text-align:left;
+        cursor:pointer;
+        transition: transform .08s ease, border-color .15s ease, background .15s ease;
+      }
+      .option:hover{
+        border-color: rgba(255,255,255,.30);
+        background: rgba(255,255,255,.10);
+        transform: translateY(-1px);
+      }
+      .option:active{ transform: translateY(0px) scale(.99); }
+      .controls{
+        display:flex;
+        gap:10px;
+        margin-top:14px;
+        justify-content:space-between;
+        flex-wrap:wrap;
+      }
+      .btn{
+        border:1px solid rgba(0,0,0,.12);
+        background: rgba(255,255,255,.70);
+        color:#141423;
+        border-radius:14px;
+        padding:10px 14px;
+        cursor:pointer;
+        font-size:14px;
+        font-weight:800;
+        transition: background .15s ease, transform .08s ease, border-color .15s ease;
+      }
+      .btn:hover{
+        background: rgba(255,255,255,.85);
+        border-color: rgba(0,0,0,.18);
+        transform: translateY(-1px);
+      }
+      .btn:disabled{ opacity:.5; cursor:not-allowed; transform:none; }
+      .footer{
+        margin-top:12px;
+        text-align:center;
+        color:rgba(20,20,35,.85);
+        font-size:12px;
+      }
+      .muted{
+        color:var(--muted);
+        margin:0;
+        white-space:pre-wrap;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="badge">EU</div>
+          <div>
+            <div style="font-weight:900; color:#141423;">Which European City Are You?</div>
+            <div style="opacity:.9;">5 questions • 144 outcomes</div>
+          </div>
+        </div>
+        <div class="pill" id="progressPill">Q1/5</div>
+      </div>
+
+      <div class="card" id="card"></div>
+
+      <div class="controls">
+        <button class="btn" id="backBtn">← Back</button>
+        <button class="btn" id="restartBtn" hidden>Restart ↻</button>
+      </div>
+
+      <div class="footer">BuzzFeed-coded. Deterministic. Chaos-controlled.</div>
+    </div>
+
+    <script>
+      // BuzzFeed-style quiz engine (5 questions -> 144 outcomes)
+      //
+      // Q5 reduced to 2 options (Big spoon / Little spoon):
+      // 3 * 2 * 3 * 4 * 2 = 144
+      //
+      // clusterIndex = (r * 2 + a) * 3 + s   // 0..17
+      // withinIndex  = (l * 2) + f           // 0..7
+      // index        = clusterIndex * 8 + withinIndex  // 0..143
+      //
+      // Each cluster contains 8 cities ordered as:
+      // [Flower(Big), Flower(Little), Castle(Big), Castle(Little), Panda(Big), Panda(Little), Bakery(Big), Bakery(Little)]
+
+      const clusters = [
+        // (0,0,0) Young Love + Animals + Cathedral
+        ["Vienna","Salzburg","Prague","Regensburg","Berlin","Zurich","Munich","Linz"],
+        // (0,0,1) Young Love + Animals + Modern
+        ["Copenhagen","Aarhus","Stockholm","Uppsala","Helsinki","Gothenburg","Oslo","Malmö"],
+        // (0,0,2) Young Love + Animals + Rural
+        ["Lucerne","Interlaken","Innsbruck","Chur","Bern","Trondheim","Zurich","Bolzano"],
+        // (0,1,0) Young Love + No Animals + Cathedral
+        ["Bruges","Ghent","Utrecht","Delft","Antwerp","Haarlem","Maastricht","Leuven"],
+        // (0,1,1) Young Love + No Animals + Modern
+        ["Rotterdam","Eindhoven","Tallinn","Riga","Vilnius","Kaunas","Warsaw","Leipzig"],
+        // (0,1,2) Young Love + No Animals + Rural
+        ["Galway","Killarney","Inverness","Stirling","Cork","Dundee","Limerick","Waterford"],
+        // (1,0,0) Romantic + Animals + Cathedral
+        ["Lisbon","Porto","Kraków","Wrocław","Budapest","Basel","Cologne","Valencia"],
+        // (1,0,1) Romantic + Animals + Modern
+        ["Barcelona","Milan","Madrid","Lyon","Frankfurt","Stuttgart","Hamburg","Naples"],
+        // (1,0,2) Romantic + Animals + Rural
+        ["Verona","Annecy","Granada","Salzburg","Genoa","Split","Dubrovnik","Siena"],
+        // (1,1,0) Romantic + No Animals + Cathedral
+        ["Florence","Siena","Toledo","Salamanca","Bologna","Parma","Padua","Ravenna"],
+        // (1,1,1) Romantic + No Animals + Modern
+        ["Paris","Brussels","Berlin","Düsseldorf","Amsterdam","Copenhagen","Milan","Marseille"],
+        // (1,1,2) Romantic + No Animals + Rural
+        ["Lucca","Perugia","Assisi","Orvieto","Braga","Coimbra","Aix-en-Provence","Nîmes"],
+        // (2,0,0) Sexual + Animals + Cathedral
+        ["Munich","Prague","Budapest","Kraków","Berlin","Zurich","Cologne","Valencia"],
+        // (2,0,1) Sexual + Animals + Modern
+        ["Barcelona","Milan","Warsaw","Bucharest","Istanbul","Sofia","Madrid","Naples"],
+        // (2,0,2) Sexual + Animals + Rural
+        ["Split","Kotor","Brașov","Cluj-Napoca","Tirana","Sarajevo","Dubrovnik","Valletta"],
+        // (2,1,0) Sexual + No Animals + Cathedral
+        ["Seville","Córdoba","Palermo","Catania","Bari","Lecce","Zaragoza","Burgos"],
+        // (2,1,1) Sexual + No Animals + Modern
+        ["Berlin","Belgrade","Budapest","Warsaw","Milan","Madrid","Barcelona","Frankfurt"],
+        // (2,1,2) Sexual + No Animals + Rural
+        ["Nice","Montpellier","Cagliari","Palermo","Thessaloniki","Athens","Bari","Split"],
+      ];
+
+      const cities144 = clusters.flat();
+
+      const answers = { q1:null, q2:null, q3:null, q4:null, q5:null };
+
+      const nodes = {
+        start: {
+          question: "First question: What level of relationship are u feeling?",
+          options: [
+            { text: "Shenandoah young love 🌿💛", next: "q2", set: { q1: 0 } },
+            { text: "Romantic 💘", next: "q2", set: { q1: 1 } },
+            { text: "Sexual (mwehehe) 😈", next: "q2", set: { q1: 2 } },
+          ],
+        },
+        q2: {
+          question: "Second question: Do you love me?",
+          options: [
+            { text: "Yes🐾", next: "q3", set: { q2: 0 } },
+            { text: "No🚫🐾", next: "q3", set: { q2: 1 } },
+          ],
+        },
+        q3: {
+          question: "Third question: What type of setting are you feeling?",
+          options: [
+            { text: "Cathedral ⛪", next: "q4", set: { q3: 0 } },
+            { text: "Modern 🏙️", next: "q4", set: { q3: 1 } },
+            { text: "Rural 🌲", next: "q4", set: { q3: 2 } },
+          ],
+        },
+        q4: {
+          question: "Fourth question: Which LEGO set resonates with you most?",
+          options: [
+            { text: "LEGO 40461", next: "q5", set: { q4: 0 } },
+            { text: "LEGO 21063", next: "q5", set: { q4: 1 } },
+            { text: "LEGO 31165", next: "q5", set: { q4: 2 } },
+            { text: "LEGO 41440", next: "q5", set: { q4: 3 } },
+          ],
+        },
+        q5: {
+          question: "Fifth question: Which are you right now?",
+          options: [
+            { text: "Big spoon 🧱", next: "result", set: { q5: 0 } },
+            { text: "Little spoon 🫶", next: "result", set: { q5: 1 } },
+          ],
+        },
+        result: {
+          get resultTitle() {
+            const { city, emoji } = computeResult();
+            return `Your European city is: ${city} ${emoji}`;
+          },
+          get resultText() {
+            const { blurb, pathSummary } = computeResult();
+            return `${blurb}\n\n${pathSummary}`;
+          },
+        },
+      };
+
+      function computeIndex() {
+        const r = answers.q1, a = answers.q2, s = answers.q3, l = answers.q4, f = answers.q5;
+        if ([r,a,s,l,f].some(v => v === null)) return 0;
+        const clusterIndex = (r * 2 + a) * 3 + s;
+        const withinIndex = l * 2 + f;
+        return clusterIndex * 8 + withinIndex;
+      }
+
+      function computeResult() {
+        const idx = computeIndex();
+        const city = cities144[idx] ?? "Somewhere Mysterious";
+
+        const relationshipEmoji = ["🌿💛","💘","😈"][answers.q1 ?? 0];
+        const animalsEmoji = ["🐾","🚫🐾"][answers.q2 ?? 0];
+        const settingEmoji = ["⛪","🏙️","🌲"][answers.q3 ?? 0];
+
+        const legoLabel = ["flower","castle","panda","bakery"][answers.q4 ?? 0];
+        const spoonLabel = ["big spoon","little spoon"][answers.q5 ?? 0];
+
+        const emoji = `${relationshipEmoji}${animalsEmoji}${settingEmoji}`;
+        const blurb =
+          `This result is giving: ${legoLabel}-core + ${spoonLabel} energy.\n` +
+          `Do something extremely you in ${city}.`;
+        const pathSummary =
+          `Index: ${idx + 1}/144\n` +
+          `Answers: Q1(${answers.q1}) → Q2(${answers.q2}) → Q3(${answers.q3}) → Q4(${answers.q4}) → Q5(${answers.q5})`;
+
+        return { city, emoji, blurb, pathSummary };
+      }
+
+      // --- UI wiring ---
+      const card = document.getElementById("card");
+      const backBtn = document.getElementById("backBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const progressPill = document.getElementById("progressPill");
+
+      let currentId = "start";
+      let history = [];
+
+      function snapshotAnswers(){ return { ...answers }; }
+      function restoreAnswers(snap){
+        answers.q1 = snap.q1; answers.q2 = snap.q2; answers.q3 = snap.q3; answers.q4 = snap.q4; answers.q5 = snap.q5;
+      }
+
+      function currentQuestionNumber(){
+        if (currentId === "start") return 1;
+        if (currentId === "q2") return 2;
+        if (currentId === "q3") return 3;
+        if (currentId === "q4") return 4;
+        if (currentId === "q5") return 5;
+        return 5;
+      }
+
+      function render(){
+        const node = nodes[currentId];
+
+        if (currentId === "result") {
+          progressPill.textContent = "Result";
+          card.innerHTML = `
+            <h2 class="q">${node.resultTitle}</h2>
+            <p class="muted">${node.resultText}</p>
+          `;
+          restartBtn.hidden = false;
+          backBtn.disabled = history.length === 0;
+          return;
+        }
+
+        progressPill.textContent = `Q${currentQuestionNumber()}/5`;
+        restartBtn.hidden = true;
+        backBtn.disabled = history.length === 0;
+
+        card.innerHTML = `
+          <h2 class="q">${node.question}</h2>
+          <div class="options">
+            ${node.options.map((opt,i)=>`<button class="option" data-i="${i}">${opt.text}</button>`).join("")}
+          </div>
+        `;
+
+        card.querySelectorAll(".option").forEach(btn=>{
+          btn.addEventListener("click", ()=>{
+            const opt = node.options[Number(btn.dataset.i)];
+            history.push({ nodeId: currentId, answersSnap: snapshotAnswers() });
+
+            if (opt.set) {
+              for (const [k,v] of Object.entries(opt.set)) answers[k] = v;
+            }
+
+            currentId = opt.next;
+            render();
+          });
+        });
+      }
+
+      backBtn.addEventListener("click", ()=>{
+        if (!history.length) return;
+        const prev = history.pop();
+        currentId = prev.nodeId;
+        restoreAnswers(prev.answersSnap);
+        render();
+      });
+
+      restartBtn.addEventListener("click", ()=>{
+        currentId = "start";
+        history = [];
+        answers.q1 = answers.q2 = answers.q3 = answers.q4 = answers.q5 = null;
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>
